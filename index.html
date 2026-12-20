@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Halite Bot — Grid Territory Simulation</title>
+<style>
+  :root{
+    --bg:#0b0f17; --panel:#121a28; --panel2:#0f1622; --line:#22314a;
+    --text:#e8eef7; --muted:#93a4bb; --cyan:#35d3e8; --coral:#ff7a66;
+    --gold:#f2c14e; --green:#4ade80; --accent:#2b6cb0;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(53,211,232,.12), transparent 60%),
+      radial-gradient(900px 500px at 90% -10%, rgba(255,122,102,.10), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.45;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:20px 18px 28px}
+  header.top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+  h1{margin:0;font-size:30px;letter-spacing:.2px}
+  h1 .dot{color:var(--gold)}
+  .subtitle{color:var(--muted);margin:4px 0 0;max-width:640px;font-size:14.5px}
+  .seedbox{color:var(--muted);font-size:13px;text-align:right}
+  .seedbox b{color:var(--text);font-variant-numeric:tabular-nums}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+  .stat{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px}
+  .stat .label{font-size:11.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+  .stat .value{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+  .stat .sub{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .stat.you{border-top:3px solid var(--cyan)}
+  .stat.bot{border-top:3px solid var(--coral)}
+  .stat.turn{border-top:3px solid var(--gold)}
+  .progress{height:6px;background:#1b2740;border-radius:99px;overflow:hidden;margin-top:7px}
+  .progress > div{height:100%;width:0%;background:linear-gradient(90deg,var(--gold),#ff9d5c);transition:width .25s ease}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:12px}
+  .toolbar .group{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .toolbar .spacer{flex:1}
+  button{
+    appearance:none;border:1px solid var(--line);background:#18253c;color:var(--text);
+    padding:8px 14px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;
+    transition:background .15s ease,border-color .15s ease,transform .05s ease;
+  }
+  button:hover:not(:disabled){background:#1f3152;border-color:#31507e}
+  button:active:not(:disabled){transform:translateY(1px)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--accent);border-color:#3a82c4}
+  button.primary:hover:not(:disabled){background:#337ab8}
+  button.gold{background:#6b5212;border-color:#a37f22;color:#ffe9b0}
+  button.gold:hover:not(:disabled){background:#7d6116}
+  button.danger{background:#4a2320;border-color:#7a3a33}
+  select{background:#18253c;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600}
+  label.toggle{display:inline-flex;gap:7px;align-items:center;font-size:13.5px;color:var(--muted);cursor:pointer;user-select:none}
+  label.toggle input{accent-color:var(--cyan);width:16px;height:16px;cursor:pointer}
+  .toolbar .hint{font-size:12.5px;color:var(--muted)}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
+  .board-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+  .board-wrap{position:relative}
+  canvas#board{
+    display:block;width:100%;aspect-ratio:4/3;border-radius:10px;background:#0a101c;
+    outline:none;cursor:pointer;touch-action:manipulation;
+  }
+  canvas#board:focus-visible{box-shadow:0 0 0 2px var(--cyan)}
+  .board-foot{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .banner{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(6,10,18,.72);border-radius:10px;z-index:3;padding:18px;
+  }
+  .banner.show{display:flex}
+  .banner-card{background:linear-gradient(180deg,#16233a,#101a2c);border:1px solid #33507c;border-radius:16px;padding:26px 30px;text-align:center;max-width:440px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+  .banner-card h2{margin:0 0 6px;font-size:30px}
+  .banner-card p{margin:0 0 16px;color:var(--muted)}
+  .banner-card .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+  aside{display:flex;flex-direction:column;gap:12px}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+  .card h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+  .kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:3px 0;font-variant-numeric:tabular-nums}
+  .kv span:first-child{color:var(--muted)}
+  .meter{height:8px;background:#1b2740;border-radius:99px;overflow:hidden;margin:4px 0 8px}
+  .meter > div{height:100%;border-radius:99px;transition:width .2s ease}
+  .meter .cargo{background:linear-gradient(90deg,#c9932b,var(--gold))}
+  .meter .hull{background:linear-gradient(90deg,#1f9d63,var(--green))}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .btnrow button{flex:1;padding:8px 8px;font-size:13.5px;white-space:nowrap}
+  .legend{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13.5px}
+  .legend .item{display:flex;gap:8px;align-items:center;color:var(--muted)}
+  .swatch{width:16px;height:16px;border-radius:4px;flex:none;border:1px solid rgba(255,255,255,.18)}
+  .sw-you{background:var(--cyan)} .sw-bot{background:var(--coral)}
+  .sw-halite{background:linear-gradient(135deg,#4a3577,#d9a441)}
+  .sw-terr{background:linear-gradient(90deg,rgba(53,211,232,.55) 50%,rgba(255,122,102,.55) 50%)}
+  .sw-base{background:#16233a;box-shadow:inset 0 0 0 2px var(--gold)}
+  .sw-sel{background:transparent;border:2px dashed #fff;border-radius:50%}
+  ul.how{margin:0;padding-left:18px;font-size:13.5px;color:var(--muted)}
+  ul.how li{margin:5px 0}
+  ul.how b{color:var(--text)}
+  kbd{background:#1c2a44;border:1px solid #31496e;border-bottom-width:2px;border-radius:5px;padding:0 5px;font-family:inherit;font-size:12px;color:var(--text)}
+  #logList{list-style:none;margin:0;padding:0;font-size:13px;max-height:210px;overflow-y:auto}
+  #logList li{padding:5px 0;border-bottom:1px solid rgba(34,49,74,.6);color:var(--muted)}
+  #logList li:last-child{border-bottom:none}
+  #logList .t{color:#5f748f;font-variant-numeric:tabular-nums;margin-right:6px}
+  #logList li.good{color:#b7e7c6} #logList li.bad{color:#ffc4b8} #logList li.info{color:#c9d9ee}
+  footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+  @media (max-width:960px){
+    .layout{grid-template-columns:1fr}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    h1{font-size:25px}
+    .seedbox{text-align:left}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Halite Bot<span class="dot">.</span></h1>
+      <p class="subtitle">A Halite-style territory simulation. Command your fleet against the bot:
+        harvest halite, haul it home to your base, grow your strength, and bank more than
+        the other side before turn 200.</p>
+    </div>
+    <div class="seedbox">Map seed<br><b id="seedLabel">—</b></div>
+  </header>
+
+  <section class="stats" aria-label="Score">
+    <div class="stat turn">
+      <div class="label">Turn</div>
+      <div class="value"><span id="turnLabel">1</span><span style="color:var(--muted);font-size:16px"> / 200</span></div>
+      <div class="progress"><div id="progressFill"></div></div>
+    </div>
+    <div class="stat you">
+      <div class="label">Your banked halite</div>
+      <div class="value" id="playerBank">0</div>
+      <div class="sub" id="playerSub">—</div>
+    </div>
+    <div class="stat bot">
+      <div class="label">Bot banked halite</div>
+      <div class="value" id="enemyBank">0</div>
+      <div class="sub" id="enemySub">—</div>
+    </div>
+    <div class="stat">
+      <div class="label">Territory</div>
+      <div class="value" style="font-size:19px;padding-top:4px">
+        <span style="color:var(--cyan)" id="playerTerritory">0%</span>
+        <span style="color:var(--muted)">·</span>
+        <span style="color:var(--coral)" id="enemyTerritory">0%</span>
+      </div>
+      <div class="sub">you · bot — home turf boosts harvest &amp; combat</div>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <div class="group">
+      <button id="playBtn" class="primary" type="button">▶ Play</button>
+      <button id="stepBtn" type="button">Step turn ⏭</button>
+      <label class="hint" for="speedSelect">Speed</label>
+      <select id="speedSelect" aria-label="Simulation speed">
+        <option value="1600">0.5×</option>
+        <option value="850" selected>1×</option>
+        <option value="450">2×</option>
+        <option value="220">4×</option>
+      </select>
+    </div>
+    <div class="group">
+      <button id="spawnBtn" class="gold" type="button">＋ Spawn ship · 400</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="group">
+      <label class="toggle"><input type="checkbox" id="autoReturn" checked> Auto-return full ships</label>
+      <label class="toggle"><input type="checkbox" id="autoPilot"> Auto-pilot idle ships</label>
+    </div>
+    <div class="group">
+      <button id="restartBtn" type="button">↺ Restart map</button>
+      <button id="newMapBtn" type="button">New map</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="board-card">
+      <div class="board-wrap">
+        <canvas id="board" tabindex="0" aria-label="Game board. Click one of your ships to select it, then click a neighboring cell or use the arrow keys to give it a move order."></canvas>
+        <div class="banner" id="banner" role="dialog" aria-labelledby="bannerTitle">
+          <div class="banner-card">
+            <h2 id="bannerTitle">Game over</h2>
+            <p id="bannerText"></p>
+            <div class="row">
+              <button id="againBtn" class="primary" type="button">Play new map</button>
+              <button id="bannerRestartBtn" type="button">Replay this map</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="board-foot">
+        <span id="cellInfo">Hover the board to inspect a cell.</span>
+        <span id="orderHint">Paused — give orders, then press Play or Step turn.</span>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h3>Selected ship</h3>
+        <div id="selectedInfo">No ship selected.</div>
+        <div class="btnrow">
+          <button id="stayBtn" type="button">⛏ Stay &amp; harvest</button>
+          <button id="returnBtn" type="button">⌂ Return to base</button>
+          <button id="clearOrderBtn" type="button">Clear order</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Legend</h3>
+        <div class="legend">
+          <div class="item"><span class="swatch sw-you"></span>Your ship</div>
+          <div class="item"><span class="swatch sw-bot"></span>Bot ship</div>
+          <div class="item"><span class="swatch sw-base"></span>Base (deposit here)</div>
+          <div class="item"><span class="swatch sw-halite"></span>Halite (brighter = richer)</div>
+          <div class="item"><span class="swatch sw-terr"></span>Territory tint</div>
+          <div class="item"><span class="swatch sw-sel"></span>Selected ship</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>How to play</h3>
+        <ul class="how">
+          <li><b>Select</b> one of your cyan ships (click it, or press <kbd>Tab</kbd> to cycle).</li>
+          <li><b>Move</b> with <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> / <kbd>WASD</kbd>, or click a neighboring cell. Click a far cell to set a waypoint and the ship will head there each turn.</li>
+          <li><b>Harvest</b> by staying put (<kbd>Space</kbd>): a ship collects 25% of its cell's halite per turn, up to 500 cargo. Rich cells glow gold.</li>
+          <li><b>Deposit</b> by ending a turn on your base — cargo becomes banked score. Only banked halite counts at turn 200.</li>
+          <li><b>Spawn</b> a new ship at your base for 400 banked halite (<kbd>B</kbd>). More ships harvest faster, but each one is 400 that is not score.</li>
+          <li><b>Strength</b> grows while a ship stays put (+5/turn, cap 100). When opposing ships land on the same cell — or swap places — the higher total strength wins and the loser is destroyed with its cargo.</li>
+          <li><b>Territory:</b> bases and ships project influence. On your own turf you harvest 25% extra and fight at +10 strength.</li>
+          <li><kbd>P</kbd> play/pause · <kbd>Enter</kbd> step one turn.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>Event log</h3>
+        <ul id="logList"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <footer>Halite Bot · built by Shimran Alam · © 2026 Shimran Alam</footer>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Halite Bot — core simulation (no DOM in this section, so the
+   game logic can be exercised headlessly under Node).
+   ============================================================ */
+var CONFIG = {
+  width: 24,
+  height: 18,
+  maxTurns: 200,
+  cargoCapacity: 500,
+  spawnCost: 400,
+  startingBank: 600,
+  startingShips: 2,
+  maxShips: 10,
+  harvestRate: 0.25,
+  territoryHarvestBonus: 1.25,
+  territoryCombatBonus: 10,
+  strengthCap: 100,
+  spawnStrength: 55
+};
+var DIRS = [
+  { dx: 0, dy: 0, name: "stay" },
+  { dx: 1, dy: 0, name: "east" },
+  { dx: -1, dy: 0, name: "west" },
+  { dx: 0, dy: 1, name: "south" },
+  { dx: 0, dy: -1, name: "north" }
+];
+
+function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+function cellIndex(x, y) { return y * CONFIG.width + x; }
+function inBounds(x, y) { return x >= 0 && y >= 0 && x < CONFIG.width && y < CONFIG.height; }
+function manhattan(ax, ay, bx, by) { return Math.abs(ax - bx) + Math.abs(ay - by); }
+
+/* Small deterministic PRNG so a seed always rebuilds the same map. */
+function mulberry32(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* Halite field: random rich peaks with falloff, mirrored left/right
+   so neither side starts with a richer half of the map. */
+function generateHalite(seed) {
+  var rng = mulberry32(seed);
+  var W = CONFIG.width, H = CONFIG.height;
+  var cells = new Array(W * H).fill(0);
+  var peaks = 10;
+  for (var p = 0; p < peaks; p++) {
+    var px = Math.floor(rng() * (W / 2));
+    var py = Math.floor(rng() * H);
+    var amount = 170 + rng() * 390;
+    var radius = 0.9 + rng() * 1.4;
+    for (var y = 0; y < H; y++) {
+      for (var x = 0; x < W / 2; x++) {
+        var d = Math.sqrt((x - px) * (x - px) + (y - py) * (y - py));
+        if (d < radius * 2) {
+          var add = amount * Math.exp(-(d * d) / (radius * radius));
+          cells[cellIndex(x, y)] += add;
+          cells[cellIndex(W - 1 - x, y)] += add;
+        }
+      }
+    }
+  }
+  for (var yy = 0; yy < H; yy++) {
+    for (var xx = 0; xx < W / 2; xx++) {
+      var jitter = rng() * 26;
+      var value = clamp(Math.round(cells[cellIndex(xx, yy)] + jitter), 0, 520);
+      if (value < 14) value = 0;
+      cells[cellIndex(xx, yy)] = value;
+      cells[cellIndex(W - 1 - xx, yy)] = value;
+    }
+  }
+  return cells;
+}
+
+function basePosition(owner) {
+  return owner === 0 ? { x: 2, y: 9 } : { x: CONFIG.width - 3, y: 9 };
+}
+
+function addLog(state, text, kind) {
+  state.log.push({ turn: Math.min(state.turn + 1, CONFIG.maxTurns), text: text, kind: kind || "info" });
+  if (state.log.length > 40) state.log.splice(0, state.log.length - 40);
+}
+
+function makeShip(state, owner, x, y) {
+  state.shipSeq[owner] += 1;
+  var ship = {
+    id: state.nextShipId++,
+    owner: owner,
+    seq: state.shipSeq[owner],
+    x: x, y: y,
+    cargo: 0,
+    strength: 60,
+    facing: owner === 0 ? { dx: 1, dy: 0 } : { dx: -1, dy: 0 },
+    age: 0
+  };
+  state.ships.push(ship);
+  return ship;
+}
+
+function createGame(seed) {
+  seed = (typeof seed === "number" && isFinite(seed)) ? Math.floor(Math.abs(seed)) % 1000000000 : 1;
+  var halite = generateHalite(seed);
+  var state = {
+    seed: seed,
+    turn: 0,               /* completed turns */
+    halite: halite,
+    initialHalite: halite.slice(),
+    territory: new Array(CONFIG.width * CONFIG.height).fill(-1),
+    ships: [],
+    banked: [CONFIG.startingBank, CONFIG.startingBank],
+    pendingSpawn: [0, 0],  /* queued spawns waiting for a free base */
+    pendingPaid: [false, false],
+    shipSeq: [0, 0],
+    nextShipId: 1,
+    log: [],
+    gameOver: false,
+    winner: -1             /* 0 = you, 1 = bot, 2 = draw */
+  };
+  [0, 1].forEach(function (owner) {
+    var base = basePosition(owner);
+    halite[cellIndex(base.x, base.y)] = 0;
+    state.initialHalite[cellIndex(base.x, base.y)] = 0;
+    var inward = owner === 0 ? 1 : -1;
+    makeShip(state, owner, base.x + inward, base.y - 1);
+    makeShip(state, owner, base.x + inward, base.y + 1);
+  });
+  computeTerritory(state);
+  addLog(state, "New map generated (seed " + seed + "). Press Play or Step turn.", "info");
+  addLog(state, "Harvest halite, haul it back to your base, and out-bank the bot by turn " + CONFIG.maxTurns + ".", "info");
+  return state;
+}
+
+/* Influence: bases project radius 4, ships radius 2. A cell belongs
+   to whoever leads by at least 2 influence. */
+function computeTerritory(state) {
+  var W = CONFIG.width, H = CONFIG.height;
+  var influence = [new Array(W * H).fill(0), new Array(W * H).fill(0)];
+  function project(owner, cx, cy, radius, power) {
+    for (var y = Math.max(0, cy - radius); y <= Math.min(H - 1, cy + radius); y++) {
+      for (var x = Math.max(0, cx - radius); x <= Math.min(W - 1, cx + radius); x++) {
+        var d = manhattan(x, y, cx, cy);
+        if (d <= radius) influence[owner][cellIndex(x, y)] += Math.max(0, power - d);
+      }
+    }
+  }
+  [0, 1].forEach(function (owner) {
+    var base = basePosition(owner);
+    project(owner, base.x, base.y, 4, 6);
+  });
+  state.ships.forEach(function (ship) { project(ship.owner, ship.x, ship.y, 2, 4); });
+  for (var i = 0; i < W * H; i++) {
+    var diff = influence[0][i] - influence[1][i];
+    state.territory[i] = diff >= 2 ? 0 : (diff <= -2 ? 1 : -1);
+  }
+}
+
+function territoryAt(state, x, y) {
+  return inBounds(x, y) ? state.territory[cellIndex(x, y)] : -1;
+}
+function territoryPercent(state, owner) {
+  var owned = 0;
+  for (var i = 0; i < state.territory.length; i++) if (state.territory[i] === owner) owned++;
+  return Math.round((owned / state.territory.length) * 100);
+}
+function shipAt(state, x, y) {
+  for (var i = 0; i < state.ships.length; i++) {
+    if (state.ships[i].x === x && state.ships[i].y === y) return state.ships[i];
+  }
+  return null;
+}
+function shipsOf(state, owner) {
+  return state.ships.filter(function (s) { return s.owner === owner; });
+}
+function fleetCargo(state, owner) {
+  return shipsOf(state, owner).reduce(function (sum, s) { return sum + s.cargo; }, 0);
+}
+function effectiveStrength(state, ship, x, y) {
+  var bonus = territoryAt(state, x, y) === ship.owner ? CONFIG.territoryCombatBonus : 0;
+  return ship.strength + bonus;
+}
+function shipName(ship) {
+  return (ship.owner === 0 ? "Your ship #" : "Bot ship #") + ship.seq;
+}
+
+/* Spawn immediately if the base cell is free. Returns the new ship or null. */
+function spawnShip(state, owner, alreadyPaid) {
+  if (state.gameOver) return null;
+  if (shipsOf(state, owner).length >= CONFIG.maxShips) return null;
+  if (!alreadyPaid && state.banked[owner] < CONFIG.spawnCost) return null;
+  var base = basePosition(owner);
+  if (shipAt(state, base.x, base.y)) return null;
+  if (!alreadyPaid) state.banked[owner] -= CONFIG.spawnCost;
+  var ship = makeShip(state, owner, base.x, base.y);
+  ship.strength = CONFIG.spawnStrength;
+  computeTerritory(state);
+  addLog(state, (owner === 0 ? "You spawned" : "Bot spawned") + " ship #" + ship.seq +
+    " for " + CONFIG.spawnCost + " halite.", owner === 0 ? "good" : "info");
+  return ship;
+}
+
+/* Queue a spawn for when the base frees up. The player pays up front;
+   the bot pays when the ship actually launches. */
+function queueSpawn(state, owner, payNow) {
+  if (state.pendingSpawn[owner] > 0) return false;
+  if (payNow) {
+    if (state.banked[owner] < CONFIG.spawnCost) return false;
+    state.banked[owner] -= CONFIG.spawnCost;
+    state.pendingPaid[owner] = true;
+  }
+  state.pendingSpawn[owner] = 1;
+  return true;
+}
+
+function tryPendingSpawns(state) {
+  [0, 1].forEach(function (owner) {
+    if (state.pendingSpawn[owner] <= 0) return;
+    var ship = spawnShip(state, owner, state.pendingPaid[owner]);
+    if (ship) {
+      state.pendingSpawn[owner] = 0;
+      state.pendingPaid[owner] = false;
+    } else if (!state.pendingPaid[owner] && state.banked[owner] < CONFIG.spawnCost) {
+      state.pendingSpawn[owner] = 0; /* bot changed its mind; it can no longer afford it */
+    }
+  });
+}
+
+/* ---------------- Bot brain (also drives auto-pilot) ---------------- */
+
+/* Score one step for a ship heading to a target. Rewards closing the
+   distance, punishes stepping next to (or onto) a stronger enemy,
+   and rewards jumping a weaker loaded enemy. */
+function chooseStep(state, ship, target, reserved) {
+  var best = { dx: 0, dy: 0 };
+  var bestScore = -Infinity;
+  var enemyOwner = 1 - ship.owner;
+  var enemies = shipsOf(state, enemyOwner);
+  DIRS.forEach(function (dir, dirIdx) {
+    var nx = ship.x + dir.dx, ny = ship.y + dir.dy;
+    if (!inBounds(nx, ny)) return;
+    var score = -manhattan(nx, ny, target.x, target.y) * 22;
+    /* Small pull toward richer ground en route. Staying put gets no
+       harvest bonus here: the decision to sit and harvest is made by
+       the caller, otherwise a loaded ship would never head home. */
+    if (dir.dx !== 0 || dir.dy !== 0) {
+      score += state.halite[cellIndex(nx, ny)] * 0.03;
+    } else if (manhattan(ship.x, ship.y, target.x, target.y) > 0) {
+      /* Waiting has an opportunity cost. Without it, a ship whose direct
+         path is blocked by a friendly hull prefers staying (distance d)
+         over detouring (distance d+1) — and if the blocker is waiting
+         too, the whole fleet deadlocks in a ring around the base. */
+      score -= 30;
+    }
+    if (reserved && reserved[nx + "," + ny] && !(nx === ship.x && ny === ship.y)) score -= 320;
+    var occupant = shipAt(state, nx, ny);
+    if (occupant && occupant.id !== ship.id && occupant.owner === ship.owner) {
+      /* A friendly ship that is about to move (sitting on the base, or
+         loaded and heading home) will swap places with us, so stepping
+         into its cell is fine. One that is settled in harvesting a rich
+         cell is a wall — route around it. Without this distinction the
+         fleet deadlocks in a ring around its own base. */
+      var occBase = basePosition(occupant.owner);
+      var occCell = state.halite[cellIndex(occupant.x, occupant.y)];
+      if ((occupant.x === occBase.x && occupant.y === occBase.y) || occupant.cargo >= 380) {
+        score -= 10;
+      } else if (occCell >= 55 && occupant.cargo < 450) {
+        score -= 320;
+      } else {
+        score -= 60;
+      }
+    }
+    /* A ship sitting on its own base should clear out for returning
+       haulers rather than hold the deposit cell. */
+    var myBase = basePosition(ship.owner);
+    if (ship.x === myBase.x && ship.y === myBase.y && (dir.dx !== 0 || dir.dy !== 0)) score += 15;
+    enemies.forEach(function (enemy) {
+      var d = manhattan(nx, ny, enemy.x, enemy.y);
+      var enemyEff = effectiveStrength(state, enemy, enemy.x, enemy.y);
+      var myEff = effectiveStrength(state, ship, nx, ny);
+      if (d === 0) {
+        if (enemyEff >= myEff - 5) score -= 600;
+        else score += 70 + enemy.cargo * 0.15; /* winnable fight, loot the cargo route */
+      } else if (d === 1 && enemyEff > myEff + 8) {
+        score -= 55; /* a stronger enemy could step onto us next turn */
+      }
+    });
+    /* Deterministic tie-break that varies per ship so fleets spread out. */
+    score += ((ship.id * 7 + dirIdx * 3) % 5) * 0.01;
+    if (score > bestScore) { bestScore = score; best = { dx: dir.dx, dy: dir.dy }; }
+  });
+  return best;
+}
+
+function botOrders(state, owner) {
+  var orders = {};
+  var base = basePosition(owner);
+  var reserved = {};
+  /* The ship on the base decides first so it can vacate the deposit
+     cell; loaded haulers next, so they reserve their route home. */
+  var mine = shipsOf(state, owner).slice().sort(function (a, b) {
+    var aBase = (a.x === base.x && a.y === base.y) ? 1 : 0;
+    var bBase = (b.x === base.x && b.y === base.y) ? 1 : 0;
+    if (aBase !== bBase) return bBase - aBase;
+    return b.cargo - a.cargo;
+  });
+  var turnsLeft = CONFIG.maxTurns - state.turn;
+
+  mine.forEach(function (ship) {
+    var here = state.halite[cellIndex(ship.x, ship.y)];
+    var threatened = shipsOf(state, 1 - owner).some(function (enemy) {
+      return manhattan(ship.x, ship.y, enemy.x, enemy.y) <= 1 &&
+        effectiveStrength(state, enemy, enemy.x, enemy.y) >
+          effectiveStrength(state, ship, ship.x, ship.y) + 10;
+    });
+    var distHome = manhattan(ship.x, ship.y, base.x, base.y);
+    var mustReturn =
+      ship.cargo >= 380 ||
+      (ship.cargo >= 220 && here < 40) ||
+      (threatened && ship.cargo > 120) ||
+      (ship.cargo > 0 && turnsLeft <= distHome + 2); /* bank it before the buzzer */
+
+    var order;
+    if (mustReturn) {
+      order = distHome === 0 ? { dx: 0, dy: 0 } : chooseStep(state, ship, base, reserved);
+    } else if (here >= 110 && ship.cargo < CONFIG.cargoCapacity - 25 && !threatened) {
+      order = { dx: 0, dy: 0 }; /* rich cell: sit and harvest */
+    } else {
+      /* Pick the best cell to head for: value discounted by distance,
+         danger, and friendly ships already heading there. */
+      var bestCell = null, bestScore = -Infinity, bestDist = 0;
+      for (var y = 0; y < CONFIG.height; y++) {
+        for (var x = 0; x < CONFIG.width; x++) {
+          var value = state.halite[cellIndex(x, y)];
+          if (value < 25) continue;
+          var occ = shipAt(state, x, y);
+          if (occ && occ.id !== ship.id && occ.owner === owner) continue;
+          if (reserved[x + "," + y]) continue;
+          var dist = manhattan(ship.x, ship.y, x, y);
+          var score = value / (1 + dist * 1.35);
+          if (territoryAt(state, x, y) === owner) score += 7;
+          shipsOf(state, 1 - owner).forEach(function (enemy) {
+            if (manhattan(x, y, enemy.x, enemy.y) <= 1 &&
+                effectiveStrength(state, enemy, enemy.x, enemy.y) >
+                  effectiveStrength(state, ship, ship.x, ship.y) + 8) score -= 45;
+          });
+          if (score > bestScore) { bestScore = score; bestCell = { x: x, y: y }; bestDist = dist; }
+        }
+      }
+      if (!bestCell || (bestScore < 16 && ship.cargo > 60)) {
+        order = distHome === 0 ? { dx: 0, dy: 0 } : chooseStep(state, ship, base, reserved);
+      } else if (here >= 55 && bestDist >= 4 && ship.cargo < CONFIG.cargoCapacity - 25 && !threatened) {
+        order = { dx: 0, dy: 0 }; /* decent cell under us beats a long trek */
+      } else if (bestDist === 0) {
+        order = { dx: 0, dy: 0 };
+      } else {
+        order = chooseStep(state, ship, bestCell, reserved);
+      }
+    }
+    orders[ship.id] = order;
+    reserved[(ship.x + order.dx) + "," + (ship.y + order.dy)] = true;
+  });
+  return orders;
+}
+
+/* The bot grows its fleet when it can afford to keep a reserve,
+   and rebuilds quickly if it is nearly wiped out. */
+function botMaybeSpawn(state, owner) {
+  if (state.gameOver || state.pendingSpawn[owner] > 0) return;
+  var count = shipsOf(state, owner).length;
+  var turnsLeft = CONFIG.maxTurns - state.turn;
+  var want =
+    (count === 0 && state.banked[owner] >= CONFIG.spawnCost) ||
+    (count < 2 && state.banked[owner] >= 450 && turnsLeft > 15) ||
+    (count < 5 && state.banked[owner] >= 1100 && turnsLeft > 40);
+  if (!want) return;
+  if (!spawnShip(state, owner, false)) queueSpawn(state, owner, false);
+}
+
+/* ---------------- Turn resolution ---------------- */
+
+function normalizeOrder(order) {
+  if (!order) return { dx: 0, dy: 0, manual: false };
+  var dx = clamp(Math.round(order.dx || 0), -1, 1);
+  var dy = clamp(Math.round(order.dy || 0), -1, 1);
+  if (Math.abs(dx) + Math.abs(dy) !== 1) { dx = 0; dy = 0; }
+  return { dx: dx, dy: dy, manual: !!order.manual };
+}
+
+function destroyShip(state, ship, reason) {
+  state.ships = state.ships.filter(function (s) { return s.id !== ship.id; });
+  var cargoNote = ship.cargo > 0 ? " Its " + ship.cargo + " cargo was lost." : "";
+  addLog(state, shipName(ship) + " was destroyed" + (reason ? " " + reason : "") + "." + cargoNote,
+    ship.owner === 0 ? "bad" : "good");
+}
+
+function damageWinners(state, winners, loserTotalStrength) {
+  if (!winners.length) return;
+  var each = (loserTotalStrength * 0.45) / winners.length;
+  winners.forEach(function (ship) {
+    ship.strength = Math.max(10, Math.round(ship.strength - each));
+  });
+}
+
+/* Advance the game one turn. ordersByShipId maps ship id -> {dx,dy}.
+   Ships without an order stay put (and harvest). */
+function resolveTurn(state, ordersByShipId) {
+  if (state.gameOver) return state;
+  ordersByShipId = ordersByShipId || {};
+  tryPendingSpawns(state);
+
+  /* 1. Intents */
+  var intents = {};
+  state.ships.forEach(function (ship) {
+    var order = normalizeOrder(ordersByShipId[ship.id]);
+    var tx = clamp(ship.x + order.dx, 0, CONFIG.width - 1);
+    var ty = clamp(ship.y + order.dy, 0, CONFIG.height - 1);
+    intents[ship.id] = {
+      ship: ship, dx: tx - ship.x, dy: ty - ship.y, tx: tx, ty: ty,
+      manual: order.manual, originX: ship.x, originY: ship.y
+    };
+  });
+
+  /* 2. Friendly ships never stack: the higher-priority ship keeps the
+        cell, the other holds position. Repeat, since holding position
+        can block a third ship heading for that origin. */
+  function intentPriority(it) {
+    return (it.manual ? 30 : 0) + ((it.dx || it.dy) ? 20 : 10) + it.ship.strength / 1000;
+  }
+  for (var pass = 0; pass < 24; pass++) {
+    var changed = false;
+    var groups = {};
+    Object.keys(intents).forEach(function (id) {
+      var it = intents[id];
+      var key = it.ship.owner + ":" + it.tx + "," + it.ty;
+      (groups[key] = groups[key] || []).push(it);
+    });
+    Object.keys(groups).forEach(function (key) {
+      var group = groups[key];
+      if (group.length < 2) return;
+      group.sort(function (a, b) { return intentPriority(b) - intentPriority(a); });
+      for (var i = 1; i < group.length; i++) {
+        if (group[i].tx !== group[i].originX || group[i].ty !== group[i].originY) {
+          group[i].tx = group[i].originX; group[i].ty = group[i].originY;
+          group[i].dx = 0; group[i].dy = 0; changed = true;
+        }
+      }
+    });
+    Object.keys(intents).forEach(function (id) {
+      var it = intents[id];
+      if (it.tx === it.originX && it.ty === it.originY) return;
+      var blocker = null;
+      Object.keys(intents).forEach(function (otherId) {
+        var other = intents[otherId];
+        if (other.ship.id !== it.ship.id && other.ship.owner === it.ship.owner &&
+            other.originX === it.tx && other.originY === it.ty &&
+            other.tx === other.originX && other.ty === other.originY) blocker = other;
+      });
+      if (blocker) {
+        it.tx = it.originX; it.ty = it.originY; it.dx = 0; it.dy = 0; changed = true;
+      }
+    });
+    if (!changed) break;
+  }
+
+  var alive = {};
+  state.ships.forEach(function (ship) { alive[ship.id] = true; });
+
+  /* 3. Head-on swaps between enemies are combat, not a pass-through. */
+  var swapHandled = {};
+  Object.keys(intents).forEach(function (id) {
+    var a = intents[id];
+    if (swapHandled[a.ship.id] || !alive[a.ship.id]) return;
+    if (a.tx === a.originX && a.ty === a.originY) return;
+    Object.keys(intents).forEach(function (otherId) {
+      var b = intents[otherId];
+      if (b.ship.id === a.ship.id || swapHandled[b.ship.id] || !alive[b.ship.id]) return;
+      if (b.ship.owner === a.ship.owner) return;
+      if (a.tx === b.originX && a.ty === b.originY &&
+          b.tx === a.originX && b.ty === a.originY) {
+        swapHandled[a.ship.id] = true;
+        swapHandled[b.ship.id] = true;
+        var aEff = effectiveStrength(state, a.ship, a.tx, a.ty);
+        var bEff = effectiveStrength(state, b.ship, b.tx, b.ty);
+        if (aEff > bEff) {
+          alive[b.ship.id] = false;
+          damageWinners(state, [a.ship], bEff);
+          destroyShip(state, b.ship, "in a head-on clash with " + shipName(a.ship).toLowerCase());
+        } else if (bEff > aEff) {
+          alive[a.ship.id] = false;
+          damageWinners(state, [b.ship], aEff);
+          destroyShip(state, a.ship, "in a head-on clash with " + shipName(b.ship).toLowerCase());
+        } else {
+          alive[a.ship.id] = false;
+          alive[b.ship.id] = false;
+          destroyShip(state, a.ship, "in an even head-on clash");
+          destroyShip(state, b.ship, "in an even head-on clash");
+        }
+      }
+    });
+  });
+
+  /* 4. Combat where opposing ships land on the same cell. */
+  var byTarget = {};
+  Object.keys(intents).forEach(function (id) {
+    var it = intents[id];
+    if (!alive[it.ship.id]) return;
+    var key = it.tx + "," + it.ty;
+    (byTarget[key] = byTarget[key] || []).push(it);
+  });
+  Object.keys(byTarget).forEach(function (key) {
+    var group = byTarget[key];
+    var sides = [[], []];
+    group.forEach(function (it) { sides[it.ship.owner].push(it); });
+    if (!sides[0].length || !sides[1].length) return;
+    var totals = sides.map(function (side) {
+      return side.reduce(function (sum, it) {
+        return sum + effectiveStrength(state, it.ship, it.tx, it.ty);
+      }, 0);
+    });
+    if (totals[0] === totals[1]) {
+      group.forEach(function (it) {
+        alive[it.ship.id] = false;
+        destroyShip(state, it.ship, "in an even battle for a cell");
+      });
+      return;
+    }
+    var winnerOwner = totals[0] > totals[1] ? 0 : 1;
+    var loserOwner = 1 - winnerOwner;
+    sides[loserOwner].forEach(function (it) {
+      alive[it.ship.id] = false;
+      destroyShip(state, it.ship, "in combat (strength " + totals[loserOwner] +
+        " vs " + totals[winnerOwner] + ")");
+    });
+    damageWinners(state, sides[winnerOwner].map(function (it) { return it.ship; }), totals[loserOwner]);
+  });
+
+  /* 5. Move survivors, then deposit / harvest / recover strength. */
+  state.ships.slice().forEach(function (ship) {
+    if (!alive[ship.id]) return;
+    var it = intents[ship.id];
+    var stayed = it.tx === it.originX && it.ty === it.originY;
+    if (!stayed) ship.facing = { dx: it.tx - it.originX, dy: it.ty - it.originY };
+    ship.x = it.tx; ship.y = it.ty; ship.age += 1;
+
+    var base = basePosition(ship.owner);
+    if (ship.x === base.x && ship.y === base.y) {
+      if (ship.cargo > 0) {
+        state.banked[ship.owner] += ship.cargo;
+        if (ship.cargo >= 80 || ship.owner === 0) {
+          addLog(state, shipName(ship) + " deposited " + ship.cargo + " halite (banked: " +
+            state.banked[ship.owner] + ").", ship.owner === 0 ? "good" : "info");
+        }
+        ship.cargo = 0;
+      }
+    } else if (stayed) {
+      var idx = cellIndex(ship.x, ship.y);
+      var available = state.halite[idx];
+      var room = CONFIG.cargoCapacity - ship.cargo;
+      if (available > 0 && room > 0) {
+        var amount = Math.ceil(available * CONFIG.harvestRate);
+        if (territoryAt(state, ship.x, ship.y) === ship.owner) {
+          amount = Math.ceil(amount * CONFIG.territoryHarvestBonus);
+        }
+        amount = Math.min(available, room, amount);
+        state.halite[idx] -= amount;
+        ship.cargo += amount;
+      }
+    }
+    ship.strength = clamp(ship.strength + (stayed ? 5 : 1), 1, CONFIG.strengthCap);
+  });
+
+  /* 6. Slow regrowth keeps late-game cells worth visiting. */
+  state.turn += 1;
+  if (state.turn % 10 === 0) {
+    for (var i = 0; i < state.halite.length; i++) {
+      if (state.initialHalite[i] > 0 && state.halite[i] < state.initialHalite[i]) {
+        state.halite[i] = Math.min(state.initialHalite[i], state.halite[i] + 3);
+      }
+    }
+  }
+
+  computeTerritory(state);
+  tryPendingSpawns(state);
+  botMaybeSpawn(state, 1);
+  computeTerritory(state);
+  checkGameEnd(state);
+  return state;
+}
+
+function decideWinner(state) {
+  if (state.banked[0] !== state.banked[1]) return state.banked[0] > state.banked[1] ? 0 : 1;
+  var cargo0 = fleetCargo(state, 0), cargo1 = fleetCargo(state, 1);
+  if (cargo0 !== cargo1) return cargo0 > cargo1 ? 0 : 1;
+  var ships0 = shipsOf(state, 0).length, ships1 = shipsOf(state, 1).length;
+  if (ships0 !== ships1) return ships0 > ships1 ? 0 : 1;
+  return 2;
+}
+
+function checkGameEnd(state) {
+  if (state.gameOver) return;
+  var stranded = [0, 1].map(function (owner) {
+    return shipsOf(state, owner).length === 0 &&
+      state.pendingSpawn[owner] === 0 &&
+      state.banked[owner] < CONFIG.spawnCost;
+  });
+  if (state.turn >= CONFIG.maxTurns || stranded[0] || stranded[1]) {
+    state.gameOver = true;
+    state.winner = (stranded[0] && !stranded[1]) ? 1
+      : (stranded[1] && !stranded[0]) ? 0
+      : decideWinner(state);
+    var text = state.winner === 2
+      ? "The game ended in a draw at " + state.banked[0] + " halite each."
+      : (state.winner === 0 ? "You win" : "The bot wins") + " " +
+        state.banked[state.winner] + " to " + state.banked[1 - state.winner] + " banked halite.";
+    addLog(state, text, state.winner === 0 ? "good" : (state.winner === 1 ? "bad" : "info"));
+  }
+}
+
+/* Exported for headless tests; harmless in the browser. */
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    CONFIG: CONFIG,
+    createGame: createGame,
+    resolveTurn: resolveTurn,
+    botOrders: botOrders,
+    spawnShip: spawnShip,
+    queueSpawn: queueSpawn,
+    basePosition: basePosition,
+    shipsOf: shipsOf,
+    fleetCargo: fleetCargo,
+    effectiveStrength: effectiveStrength,
+    territoryPercent: territoryPercent,
+    cellIndex: cellIndex
+  };
+}
+
+/* ============================================================
+   Browser UI — only runs when there is a document.
+   ============================================================ */
+if (typeof document !== "undefined") {
+  (function initUI() {
+    var canvas = document.getElementById("board");
+    var ctx = canvas.getContext("2d");
+    var els = {};
+    ["turnLabel", "progressFill", "playerBank", "enemyBank", "playerSub", "enemySub",
+     "playerTerritory", "enemyTerritory", "seedLabel", "playBtn", "stepBtn", "speedSelect",
+     "spawnBtn", "restartBtn", "newMapBtn", "autoReturn", "autoPilot", "selectedInfo",
+     "stayBtn", "returnBtn", "clearOrderBtn", "logList", "cellInfo", "orderHint",
+     "banner", "bannerTitle", "bannerText", "againBtn", "bannerRestartBtn"
+    ].forEach(function (id) { els[id] = document.getElementById(id); });
+
+    var state = null;
+    var selectedId = null;
+    var manualOrders = {};   /* shipId -> {dx,dy} for the next turn only */
+    var waypoints = {};      /* shipId -> {x,y} standing destination */
+    var playing = false;
+    var timer = null;
+    var hover = null;
+
+    function selectedShip() {
+      if (!state) return null;
+      for (var i = 0; i < state.ships.length; i++) {
+        if (state.ships[i].id === selectedId && state.ships[i].owner === 0) return state.ships[i];
+      }
+      return null;
+    }
+    function ensureSelection() {
+      if (selectedShip()) return;
+      var mine = shipsOf(state, 0);
+      selectedId = mine.length ? mine[0].id : null;
+    }
+
+    function newGame(seed) {
+      state = createGame(seed);
+      manualOrders = {};
+      waypoints = {};
+      selectedId = null;
+      ensureSelection();
+      setPlaying(false);
+      els.banner.classList.remove("show");
+      els.orderHint.textContent = "Paused — give orders, then press Play or Step turn.";
+      resizeCanvas();
+      render();
+    }
+
+    /* ---------- turn driving ---------- */
+    function buildPlayerOrders() {
+      var orders = {};
+      var base = basePosition(0);
+      var reserved = {};
+      var pilotOrders = els.autoPilot.checked ? botOrders(state, 0) : {};
+      shipsOf(state, 0).forEach(function (ship) {
+        var order = null;
+        if (manualOrders[ship.id]) {
+          order = { dx: manualOrders[ship.id].dx, dy: manualOrders[ship.id].dy, manual: true };
+        } else if (waypoints[ship.id]) {
+          var wp = waypoints[ship.id];
+          if (ship.x === wp.x && ship.y === wp.y) {
+            delete waypoints[ship.id];
+            order = { dx: 0, dy: 0 };
+          } else {
+            order = chooseStep(state, ship, wp, reserved);
+          }
+        } else if (els.autoReturn.checked && ship.cargo >= 450) {
+          order = (ship.x === base.x && ship.y === base.y)
+            ? { dx: 0, dy: 0 } : chooseStep(state, ship, base, reserved);
+        } else if (pilotOrders[ship.id]) {
+          order = pilotOrders[ship.id];
+        } else {
+          order = { dx: 0, dy: 0 }; /* hold position and harvest */
+        }
+        orders[ship.id] = order;
+        reserved[(ship.x + order.dx) + "," + (ship.y + order.dy)] = true;
+      });
+      return orders;
+    }
+
+    function advanceTurn() {
+      if (!state || state.gameOver) { setPlaying(false); return; }
+      var orders = buildPlayerOrders();
+      var bot = botOrders(state, 1);
+      Object.keys(bot).forEach(function (id) { orders[id] = bot[id]; });
+      manualOrders = {};
+      resolveTurn(state, orders);
+      /* Drop waypoints belonging to ships that did not survive. */
+      var aliveIds = {};
+      state.ships.forEach(function (s) { aliveIds[s.id] = true; });
+      Object.keys(waypoints).forEach(function (id) { if (!aliveIds[id]) delete waypoints[id]; });
+      ensureSelection();
+      render();
+      if (state.gameOver) {
+        setPlaying(false);
+        showBanner();
+      }
+    }
+
+    function schedule() {
+      clearTimeout(timer);
+      if (!playing) return;
+      timer = setTimeout(function () {
+        advanceTurn();
+        schedule();
+      }, Number(els.speedSelect.value));
+    }
+    function setPlaying(on) {
+      playing = !!on && state && !state.gameOver;
+      els.playBtn.textContent = playing ? "⏸ Pause" : "▶ Play";
+      if (state && !state.gameOver) {
+        els.orderHint.textContent = playing
+          ? "Running — click a ship and steer it, or pause to plan."
+          : "Paused — give orders, then press Play or Step turn.";
+      }
+      schedule();
+    }
+
+    function showBanner() {
+      var title = state.winner === 0 ? "🏆 You win!"
+        : state.winner === 1 ? "🤖 The bot wins" : "🤝 A draw";
+      els.bannerTitle.textContent = title;
+      els.bannerText.textContent =
+        "Final banked halite — you " + state.banked[0] + ", bot " + state.banked[1] +
+        ". Fleet cargo left unbanked: you " + fleetCargo(state, 0) +
+        ", bot " + fleetCargo(state, 1) + ".";
+      els.banner.classList.add("show");
+      els.orderHint.textContent = "Game over — start a new map or replay this one.";
+    }
+
+    /* ---------- rendering ---------- */
+    function resizeCanvas() {
+      var rect = canvas.getBoundingClientRect();
+      var dpr = window.devicePixelRatio || 1;
+      var w = Math.max(320, Math.round(rect.width * dpr));
+      canvas.width = w;
+      canvas.height = Math.round(w * CONFIG.height / CONFIG.width);
+    }
+
+    function lerpColor(a, b, t) {
+      return "rgb(" + a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); }).join(",") + ")";
+    }
+    function cellColor(value) {
+      var t = clamp(value / 520, 0, 1);
+      if (t < 0.45) return lerpColor([16, 24, 40], [62, 44, 104], t / 0.45);
+      return lerpColor([62, 44, 104], [217, 164, 65], (t - 0.45) / 0.55);
+    }
+
+    function drawBoard() {
+      var W = CONFIG.width, H = CONFIG.height;
+      var cw = canvas.width / W, ch = canvas.height / H;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (var y = 0; y < H; y++) {
+        for (var x = 0; x < W; x++) {
+          var idx = cellIndex(x, y);
+          ctx.fillStyle = cellColor(state.halite[idx]);
+          ctx.fillRect(x * cw + 0.5, y * ch + 0.5, cw - 1, ch - 1);
+          var terr = state.territory[idx];
+          if (terr === 0 || terr === 1) {
+            ctx.fillStyle = terr === 0 ? "rgba(53,211,232,0.10)" : "rgba(255,122,102,0.10)";
+            ctx.fillRect(x * cw + 0.5, y * ch + 0.5, cw - 1, ch - 1);
+          }
+          /* Crystal sparkle sized by richness (deterministic per cell). */
+          var value = state.halite[idx];
+          if (value >= 60) {
+            var r = cw * (0.08 + 0.20 * (value / 520));
+            var cx = (x + 0.5) * cw, cy = (y + 0.5) * ch;
+            ctx.fillStyle = value >= 300 ? "rgba(255,236,170,0.95)" : "rgba(230,205,255,0.75)";
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r * 0.7, cy);
+            ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r * 0.7, cy);
+            ctx.closePath(); ctx.fill();
+          }
+        }
+      }
+
+      if (hover && inBounds(hover.x, hover.y)) {
+        ctx.strokeStyle = "rgba(255,255,255,0.65)";
+        ctx.lineWidth = Math.max(1.5, cw * 0.05);
+        ctx.strokeRect(hover.x * cw + 1.5, hover.y * ch + 1.5, cw - 3, ch - 3);
+      }
+
+      /* Waypoint markers */
+      Object.keys(waypoints).forEach(function (id) {
+        var wp = waypoints[id];
+        var cx = (wp.x + 0.5) * cw, cy = (wp.y + 0.5) * ch, r = cw * 0.22;
+        ctx.strokeStyle = "rgba(242,193,78,0.95)";
+        ctx.lineWidth = Math.max(1.5, cw * 0.06);
+        ctx.beginPath();
+        ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r);
+        ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r);
+        ctx.stroke();
+      });
+
+      /* Bases */
+      [0, 1].forEach(function (owner) {
+        var base = basePosition(owner);
+        var bx = base.x * cw, by = base.y * ch;
+        ctx.fillStyle = owner === 0 ? "#0e2c3a" : "#3a1d18";
+        ctx.strokeStyle = owner === 0 ? "#35d3e8" : "#ff7a66";
+        ctx.lineWidth = Math.max(2, cw * 0.09);
+        roundRect(bx + cw * 0.07, by + ch * 0.07, cw * 0.86, ch * 0.86, cw * 0.16);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#f2c14e";
+        ctx.font = "700 " + Math.round(cw * 0.52) + "px system-ui, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("⌂", bx + cw / 2, by + ch / 2 + 1);
+        ctx.font = "700 " + Math.max(9, Math.round(cw * 0.30)) + "px system-ui, sans-serif";
+        ctx.fillStyle = owner === 0 ? "#9be9f5" : "#ffc4b8";
+        ctx.fillText(owner === 0 ? "YOU" : "BOT", bx + cw / 2, by + ch + ch * 0.34);
+      });
+
+      /* Ships */
+      state.ships.forEach(function (ship) {
+        var cx = (ship.x + 0.5) * cw, cy = (ship.y + 0.5) * ch;
+        var color = ship.owner === 0 ? "#35d3e8" : "#ff7a66";
+        var dark = ship.owner === 0 ? "#0b5d6e" : "#7a2d20";
+        var angle = Math.atan2(ship.facing.dy, ship.facing.dx);
+        var r = cw * 0.34;
+
+        if (ship.id === selectedId) {
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = Math.max(1.5, cw * 0.06);
+          ctx.setLineDash([cw * 0.14, cw * 0.10]);
+          ctx.beginPath(); ctx.arc(cx, cy, cw * 0.47, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          var order = manualOrders[ship.id];
+          if (order && (order.dx || order.dy)) {
+            ctx.strokeStyle = "#f2c14e";
+            ctx.lineWidth = Math.max(2, cw * 0.08);
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + order.dx * cw * 0.85, cy + order.dy * ch * 0.85);
+            ctx.stroke();
+            ctx.fillStyle = "#f2c14e";
+            ctx.beginPath();
+            ctx.arc(cx + order.dx * cw * 0.85, cy + order.dy * ch * 0.85, cw * 0.10, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+        ctx.fillStyle = color;
+        ctx.strokeStyle = dark;
+        ctx.lineWidth = Math.max(1, cw * 0.045);
+        ctx.beginPath();
+        ctx.moveTo(r, 0);
+        ctx.lineTo(-r * 0.75, r * 0.72);
+        ctx.lineTo(-r * 0.38, 0);
+        ctx.lineTo(-r * 0.75, -r * 0.72);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#0b0f17";
+        ctx.beginPath(); ctx.arc(r * 0.12, 0, r * 0.30, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffe9b0";
+        ctx.beginPath(); ctx.arc(r * 0.12, 0, r * 0.30 * (ship.cargo / CONFIG.cargoCapacity), 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        /* Cargo bar under the ship */
+        var bw = cw * 0.72, bh = Math.max(2.5, ch * 0.09);
+        ctx.fillStyle = "rgba(0,0,0,0.55)";
+        ctx.fillRect(cx - bw / 2, cy + ch * 0.34, bw, bh);
+        ctx.fillStyle = "#f2c14e";
+        ctx.fillRect(cx - bw / 2, cy + ch * 0.34, bw * (ship.cargo / CONFIG.cargoCapacity), bh);
+      });
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function orderDescription(ship) {
+      if (!ship) return "—";
+      var order = manualOrders[ship.id];
+      if (order) {
+        if (!order.dx && !order.dy) return "Stay & harvest (next turn)";
+        var dir = DIRS.filter(function (d) { return d.dx === order.dx && d.dy === order.dy; })[0];
+        return "Move " + (dir ? dir.name : "") + " (next turn)";
+      }
+      if (waypoints[ship.id]) {
+        var wp = waypoints[ship.id];
+        var base = basePosition(0);
+        return (wp.x === base.x && wp.y === base.y)
+          ? "Returning to base" : "Heading to waypoint (" + wp.x + ", " + wp.y + ")";
+      }
+      if (els.autoReturn.checked && ship.cargo >= 450) return "Auto-returning (cargo full)";
+      if (els.autoPilot.checked) return "Auto-pilot";
+      return "Hold position & harvest";
+    }
+
+    function render() {
+      drawBoard();
+      els.turnLabel.textContent = state.gameOver ? CONFIG.maxTurns
+        : Math.min(state.turn + 1, CONFIG.maxTurns);
+      els.progressFill.style.width = (state.turn / CONFIG.maxTurns * 100) + "%";
+      els.playerBank.textContent = state.banked[0].toLocaleString();
+      els.enemyBank.textContent = state.banked[1].toLocaleString();
+      els.playerSub.textContent = shipsOf(state, 0).length + " ships · " +
+        fleetCargo(state, 0) + " cargo aboard";
+      els.enemySub.textContent = shipsOf(state, 1).length + " ships · " +
+        fleetCargo(state, 1) + " cargo aboard";
+      els.playerTerritory.textContent = territoryPercent(state, 0) + "%";
+      els.enemyTerritory.textContent = territoryPercent(state, 1) + "%";
+      els.seedLabel.textContent = state.seed;
+
+      var ship = selectedShip();
+      if (ship) {
+        var cellValue = state.halite[cellIndex(ship.x, ship.y)];
+        var terr = territoryAt(state, ship.x, ship.y);
+        els.selectedInfo.innerHTML =
+          '<div class="kv"><span>Ship</span><b>#' + ship.seq + " at (" + ship.x + ", " + ship.y + ")</b></div>" +
+          '<div class="kv"><span>Cargo</span><span>' + ship.cargo + " / " + CONFIG.cargoCapacity + "</span></div>" +
+          '<div class="meter"><div class="cargo" style="width:' + (ship.cargo / CONFIG.cargoCapacity * 100) + '%"></div></div>' +
+          '<div class="kv"><span>Strength</span><span>' + ship.strength + " / " + CONFIG.strengthCap +
+            (terr === 0 ? " (+10 on home turf)" : "") + "</span></div>" +
+          '<div class="meter"><div class="hull" style="width:' + ship.strength + '%"></div></div>' +
+          '<div class="kv"><span>Cell halite</span><span>' + cellValue + "</span></div>" +
+          '<div class="kv"><span>Order</span><span>' + orderDescription(ship) + "</span></div>";
+      } else {
+        els.selectedInfo.textContent = shipsOf(state, 0).length
+          ? "Click one of your cyan ships to select it."
+          : "You have no ships left — spawn one at your base if you can afford it.";
+      }
+      els.stayBtn.disabled = !ship || state.gameOver;
+      els.returnBtn.disabled = !ship || state.gameOver;
+      els.clearOrderBtn.disabled = !ship || state.gameOver;
+
+      var queued = state.pendingSpawn[0] > 0;
+      els.spawnBtn.disabled = state.gameOver || queued ||
+        state.banked[0] < CONFIG.spawnCost ||
+        shipsOf(state, 0).length >= CONFIG.maxShips;
+      els.spawnBtn.textContent = queued ? "＋ Ship queued…"
+        : "＋ Spawn ship · " + CONFIG.spawnCost;
+      els.stepBtn.disabled = state.gameOver;
+      els.playBtn.disabled = state.gameOver;
+
+      els.logList.innerHTML = state.log.slice(-14).reverse().map(function (entry) {
+        return '<li class="' + entry.kind + '"><span class="t">T' + entry.turn + "</span>" +
+          entry.text.replace(/</g, "&lt;") + "</li>";
+      }).join("");
+    }
+
+    /* ---------- input ---------- */
+    function eventCell(event) {
+      var rect = canvas.getBoundingClientRect();
+      var x = Math.floor((event.clientX - rect.left) / rect.width * CONFIG.width);
+      var y = Math.floor((event.clientY - rect.top) / rect.height * CONFIG.height);
+      return inBounds(x, y) ? { x: x, y: y } : null;
+    }
+
+    canvas.addEventListener("click", function (event) {
+      canvas.focus();
+      if (state.gameOver) return;
+      var cell = eventCell(event);
+      if (!cell) return;
+      var clicked = shipAt(state, cell.x, cell.y);
+      if (clicked && clicked.owner === 0) {
+        selectedId = clicked.id;
+        render();
+        return;
+      }
+      var ship = selectedShip();
+      if (!ship) return;
+      var dist = manhattan(ship.x, ship.y, cell.x, cell.y);
+      if (dist === 1) {
+        manualOrders[ship.id] = { dx: cell.x - ship.x, dy: cell.y - ship.y };
+        delete waypoints[ship.id];
+      } else if (dist > 1) {
+        waypoints[ship.id] = { x: cell.x, y: cell.y };
+        delete manualOrders[ship.id];
+      } else {
+        manualOrders[ship.id] = { dx: 0, dy: 0 };
+        delete waypoints[ship.id];
+      }
+      render();
+    });
+
+    canvas.addEventListener("mousemove", function (event) {
+      hover = eventCell(event);
+      if (hover) {
+        var value = state.halite[cellIndex(hover.x, hover.y)];
+        var terr = territoryAt(state, hover.x, hover.y);
+        var occupant = shipAt(state, hover.x, hover.y);
+        var base0 = basePosition(0), base1 = basePosition(1);
+        var note = "";
+        if (hover.x === base0.x && hover.y === base0.y) note = " · your base";
+        else if (hover.x === base1.x && hover.y === base1.y) note = " · bot base";
+        else if (occupant) note = " · " + shipName(occupant).toLowerCase() +
+          " (cargo " + occupant.cargo + ", strength " + occupant.strength + ")";
+        els.cellInfo.textContent = "Cell (" + hover.x + ", " + hover.y + ") · halite " + value +
+          " · " + (terr === 0 ? "your territory" : terr === 1 ? "bot territory" : "neutral") + note;
+      }
+      drawBoard();
+    });
+    canvas.addEventListener("mouseleave", function () {
+      hover = null;
+      els.cellInfo.textContent = "Hover the board to inspect a cell.";
+      drawBoard();
+    });
+
+    function setManualOrder(dx, dy) {
+      var ship = selectedShip();
+      if (!ship || state.gameOver) return;
+      manualOrders[ship.id] = { dx: dx, dy: dy };
+      delete waypoints[ship.id];
+      render();
+    }
+
+    document.addEventListener("keydown", function (event) {
+      var tag = event.target && event.target.tagName;
+      if (tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA") return;
+      if (tag === "BUTTON" && (event.key === " " || event.key === "Enter")) return;
+      var key = event.key.toLowerCase();
+      var moves = {
+        arrowup: [0, -1], w: [0, -1],
+        arrowdown: [0, 1], s: [0, 1],
+        arrowleft: [-1, 0], a: [-1, 0],
+        arrowright: [1, 0], d: [1, 0]
+      };
+      if (moves[key]) {
+        event.preventDefault();
+        setManualOrder(moves[key][0], moves[key][1]);
+      } else if (key === " ") {
+        event.preventDefault();
+        setManualOrder(0, 0);
+      } else if (key === "tab") {
+        event.preventDefault();
+        var mine = shipsOf(state, 0);
+        if (!mine.length) return;
+        var idx = mine.findIndex(function (s) { return s.id === selectedId; });
+        selectedId = mine[(idx + 1) % mine.length].id;
+        render();
+      } else if (key === "b") {
+        spawnForPlayer();
+      } else if (key === "p") {
+        setPlaying(!playing);
+      } else if (key === "enter") {
+        event.preventDefault();
+        setPlaying(false);
+        advanceTurn();
+      }
+    });
+
+    function spawnForPlayer() {
+      if (state.gameOver || state.pendingSpawn[0] > 0) return;
+      var ship = spawnShip(state, 0, false);
+      if (ship) {
+        selectedId = ship.id;
+      } else if (state.banked[0] >= CONFIG.spawnCost &&
+                 shipsOf(state, 0).length < CONFIG.maxShips) {
+        queueSpawn(state, 0, true);
+        addLog(state, "Spawn queued — your base is occupied, the new ship launches when it clears.", "info");
+      }
+      render();
+    }
+
+    els.playBtn.addEventListener("click", function () { setPlaying(!playing); });
+    els.stepBtn.addEventListener("click", function () { setPlaying(false); advanceTurn(); });
+    els.speedSelect.addEventListener("change", schedule);
+    els.spawnBtn.addEventListener("click", spawnForPlayer);
+    els.stayBtn.addEventListener("click", function () { setManualOrder(0, 0); });
+    els.returnBtn.addEventListener("click", function () {
+      var ship = selectedShip();
+      if (!ship) return;
+      waypoints[ship.id] = basePosition(0);
+      delete manualOrders[ship.id];
+      render();
+    });
+    els.clearOrderBtn.addEventListener("click", function () {
+      var ship = selectedShip();
+      if (!ship) return;
+      delete manualOrders[ship.id];
+      delete waypoints[ship.id];
+      render();
+    });
+    els.autoReturn.addEventListener("change", render);
+    els.autoPilot.addEventListener("change", render);
+    els.restartBtn.addEventListener("click", function () { newGame(state.seed); });
+    els.newMapBtn.addEventListener("click", function () {
+      newGame(Math.floor(Math.random() * 900000) + 1000);
+    });
+    els.againBtn.addEventListener("click", function () {
+      newGame(Math.floor(Math.random() * 900000) + 1000);
+    });
+    els.bannerRestartBtn.addEventListener("click", function () { newGame(state.seed); });
+    window.addEventListener("resize", function () { resizeCanvas(); drawBoard(); });
+
+    newGame(Math.floor(Math.random() * 900000) + 1000);
+  })();
+}
+</script>
+</body>
+</html>
